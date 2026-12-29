@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import { Flame, Target, Clock, Share2, Lock, ArrowRight, Loader2, User, Sparkles, Shield, Search, Twitter, Instagram, Youtube, Mail, Menu, Download, Smartphone, Printer, AlertTriangle, CheckSquare, BarChart2, Users, Moon, Sun } from 'lucide-react';
 import Modal from './components/Modal';
 import AdSenseBanner from './components/AdSenseBanner';
@@ -13,29 +13,37 @@ import ReactMarkdown from 'react-markdown';
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const Chatbot = lazy(() => import('./components/Chatbot'));
 
-const generateWithRetry = async (modelName: string, contents: string, config: any, maxRetries = 3) => {
+const generateWithRetry = async (modelName: string, contents: string, config: any, maxRetries = 2) => {
   let attempt = 0;
   while (attempt < maxRetries) {
     try {
-      const settings = getSettings();
-      const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY;
-      const ai = new GoogleGenAI({ apiKey });
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents,
-        config,
+      const response = await fetch('/.netlify/functions/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelName, contents, config }),
+        signal: AbortSignal.timeout(25000),
       });
-      return response;
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.error || `AI service request failed (${response.status}).`);
+      }
+      if (typeof payload.text !== 'string' || !payload.text.trim()) {
+        throw new Error('AI returned an empty response. Please try again.');
+      }
+      return payload;
     } catch (error: any) {
       attempt++;
-      console.error(`API connection error (Attempt ${attempt}/${maxRetries}):`, error);
+      console.error(`AI request failed (Attempt ${attempt}/${maxRetries}):`, error);
       if (attempt >= maxRetries) {
-        throw new Error(`Failed to connect to the AI model: ${error?.message || error}`);
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+          throw new Error('Reality Check mein zyada time lag raha hai. Please try again in a moment.');
+        }
+        throw new Error(error?.message || 'AI service se connection nahi ho paaya. Please try again.');
       }
-      // Wait before retrying (exponential backoff)
-      await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      await new Promise(resolve => setTimeout(resolve, 700));
     }
   }
+  throw new Error('AI service is unavailable. Please try again.');
 };
 
 interface RoadmapDay {
@@ -289,7 +297,7 @@ export default function App() {
     setApiError(null);
     try {
       const response = await generateWithRetry(
-        'gemini-3-flash-preview',
+        'gemini-3.8-flash',
         `You are a brutal, savage, and hilarious Career Roasting AI for an app called "Career Check Reality". Your job is to destroy the user's delusions about their career based on their inputs:
         Name: ${name}
         Current Profession/Studies/Goal: ${dreamJob}
@@ -391,7 +399,7 @@ export default function App() {
     setApiError(null);
     try {
       const response = await generateWithRetry(
-        'gemini-3-flash-preview',
+        'gemini-3.8-flash',
         `Act as an Elite Success Mentor. Generate a 30-day "Transformation Journey" for ${name}.
         Their dream goal/job/degree/exam is: ${dreamJob}. (This could be a job, business, college degree like B.Tech/BCA, or competitive exam preparation like UPSC/NEET/JEE).
         They spend ${socialMediaHours} hours on social media daily.
