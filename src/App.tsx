@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import { Flame, Target, Clock, Share2, Lock, ArrowRight, Loader2, User, Sparkles, Shield, Search, Twitter, Instagram, Youtube, Mail, Menu, Download, Smartphone, Printer, AlertTriangle, CheckSquare, BarChart2, Users, Moon, Sun } from 'lucide-react';
 import Modal from './components/Modal';
 import AdSenseBanner from './components/AdSenseBanner';
@@ -17,25 +17,24 @@ const generateWithRetry = async (modelName: string, contents: string, config: an
   let attempt = 0;
   while (attempt < maxRetries) {
     try {
-      const settings = getSettings();
-      const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY;
-      const ai = new GoogleGenAI({ apiKey });
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents,
-        config,
+      const response = await fetch('/.netlify/functions/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelName, contents, config }),
       });
-      return response;
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || 'AI service is unavailable.');
+      }
+      return await response.json();
     } catch (error: any) {
       attempt++;
-      console.error(`API connection error (Attempt ${attempt}/${maxRetries}):`, error);
-      if (attempt >= maxRetries) {
-        throw new Error(`Failed to connect to the AI model: ${error?.message || error}`);
-      }
-      // Wait before retrying (exponential backoff)
+      console.error(`AI request failed (Attempt ${attempt}/${maxRetries}):`, error);
+      if (attempt >= maxRetries) throw new Error(error?.message || 'Failed to connect to the AI service.');
       await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
     }
   }
+  throw new Error('AI service is unavailable.');
 };
 
 interface RoadmapDay {
@@ -263,21 +262,14 @@ export default function App() {
 
   const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (adminPassword === 'Admin2026') {
-      setIsAdmin(true);
-      setShowAdminLogin(false);
-      setAdminPassword('');
-    } else {
-      alert('Incorrect password');
-    }
+    setShowAdminLogin(false);
+    setAdminPassword('');
+    alert('Admin sign-in is disabled until Firebase Authentication and server-side admin authorization are configured.');
   };
 
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      if (searchQuery === 'ADMIN@2026') {
-        setSearchQuery('');
-        setShowAdminLogin(true);
-      }
+      setSearchQuery('');
     }
   };
 
@@ -501,37 +493,14 @@ export default function App() {
 
   const handleVerifyPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amountConfirmed) {
-      alert(`Please confirm that you have paid exactly ₹${settings.price} to proceed.`);
-      return;
-    }
-    if (transactionId.trim().length > 5) {
-      setIsVerifying(true);
-      // Simulate verification delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      setIsVerifying(false);
-      setShowPaymentVerification(false);
-      incrementProUnlocks();
-      setIsProUnlocked(true);
-      handleGeneratePro();
-      setTransactionId('');
-      setAmountConfirmed(false);
-    } else {
-      alert('Please enter a valid Transaction ID after completing the payment.');
-    }
+    setShowPaymentVerification(false);
+    alert('Online payment verification is not configured. Pro access has not been granted. Please contact the site administrator.');
   };
 
   const handleAdminBypass = () => {
-    if (secretCode === 'ADMIN@2026') {
-      incrementProUnlocks();
-      setIsProUnlocked(true);
-      setIsAdminUnlock(true);
-      handleGeneratePro();
-      setSecretCode('');
-      setShowAdminInput(false);
-    } else {
-      alert('Invalid access code. Please proceed with payment.');
-    }
+    setSecretCode('');
+    setShowAdminInput(false);
+    alert('Admin bypass has been disabled for security.');
   };
 
   const handleSecretClick = () => {
