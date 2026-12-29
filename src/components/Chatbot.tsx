@@ -33,15 +33,17 @@ export default function Chatbot() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          modelName: 'gemini-3-flash-preview',
+          modelName: 'gemini-3.8-flash',
           contents: userMessage,
           config: {
             systemInstruction: 'You are a helpful, friendly Career & Support Assistant for the "Career Reality Check" app. You answer user queries in a friendly Hinglish (Hindi + English) tone. Keep answers short, encouraging, and slightly witty.',
           },
         }),
+        signal: AbortSignal.timeout(20000),
       });
-      if (!response.ok) throw new Error('AI service is unavailable.');
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'AI service is unavailable.');
+      if (typeof data.text !== 'string' || !data.text.trim()) throw new Error('AI returned an empty response.');
       
       setMessages(prev => [...prev, { role: 'model', text: data.text || 'Sorry, main abhi thoda busy hoon. Try again later!' }]);
     } catch (error) {
