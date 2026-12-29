@@ -13,7 +13,7 @@ import ReactMarkdown from 'react-markdown';
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const Chatbot = lazy(() => import('./components/Chatbot'));
 
-const generateWithRetry = async (modelName: string, contents: string, config: any, maxRetries = 3) => {
+const generateWithRetry = async (modelName: string, contents: string, config: any, maxRetries = 2) => {
   let attempt = 0;
   while (attempt < maxRetries) {
     try {
@@ -21,20 +21,32 @@ const generateWithRetry = async (modelName: string, contents: string, config: an
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ modelName, contents, config }),
+        signal: AbortSignal.timeout(25000),
       });
+      const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || 'AI service is unavailable.');
+        const message = payload.error || `AI service request failed (${response.status}).`;
+        // Configuration and validation errors will not improve by retrying.
+        if (response.status < 500 && response.status !== 429) throw new Error(message);
+        throw new Error(message);
       }
-      return await response.json();
+      if (typeof payload.text !== 'string' || !payload.text.trim()) {
+        throw new Error('AI returned an empty response. Please try again.');
+      }
+      return payload;
     } catch (error: any) {
       attempt++;
       console.error(`AI request failed (Attempt ${attempt}/${maxRetries}):`, error);
-      if (attempt >= maxRetries) throw new Error(error?.message || 'Failed to connect to the AI service.');
-      await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      if (attempt >= maxRetries) {
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+          throw new Error('Reality Check mein zyada time lag raha hai. Please try again in a moment.');
+        }
+        throw new Error(error?.message || 'AI service se connection nahi ho paaya. Please try again.');
+      }
+      await new Promise(resolve => setTimeout(resolve, 700));
     }
   }
-  throw new Error('AI service is unavailable.');
+  throw new Error('AI service is unavailable. Please try again.');
 };
 
 interface RoadmapDay {
@@ -281,7 +293,7 @@ export default function App() {
     setApiError(null);
     try {
       const response = await generateWithRetry(
-        'gemini-3-flash-preview',
+        'gemini-3.8-flash',
         `You are a brutal, savage, and hilarious Career Roasting AI for an app called "Career Check Reality". Your job is to destroy the user's delusions about their career based on their inputs:
         Name: ${name}
         Current Profession/Studies/Goal: ${dreamJob}
@@ -383,7 +395,7 @@ export default function App() {
     setApiError(null);
     try {
       const response = await generateWithRetry(
-        'gemini-3-flash-preview',
+        'gemini-3.8-flash',
         `Act as an Elite Success Mentor. Generate a 30-day "Transformation Journey" for ${name}.
         Their dream goal/job/degree/exam is: ${dreamJob}. (This could be a job, business, college degree like B.Tech/BCA, or competitive exam preparation like UPSC/NEET/JEE).
         They spend ${socialMediaHours} hours on social media daily.
