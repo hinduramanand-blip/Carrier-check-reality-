@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, X, Send, Loader2, Bot } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
-import { getSettings } from '../lib/store';
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -31,21 +29,23 @@ export default function Chatbot() {
     setLoading(true);
 
     try {
-      const settings = await getSettings();
-      const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY;
-      const ai = new GoogleGenAI({ apiKey });
-      const chat = ai.chats.create({
-        model: 'gemini-3-flash-preview',
-        config: {
-          systemInstruction: 'You are a helpful, friendly Career & Support Assistant for the "Career Reality Check" app. You answer user queries in a friendly Hinglish (Hindi + English) tone. Keep answers short, encouraging, and slightly witty.',
-        },
+      const response = await fetch('/.netlify/functions/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelName: 'gemini-3.8-flash',
+          contents: userMessage,
+          config: {
+            systemInstruction: 'You are a helpful, friendly Career & Support Assistant for the "Career Reality Check" app. You answer user queries in a friendly Hinglish (Hindi + English) tone. Keep answers short, encouraging, and slightly witty.',
+          },
+        }),
+        signal: AbortSignal.timeout(20000),
       });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'AI service is unavailable.');
+      if (typeof data.text !== 'string' || !data.text.trim()) throw new Error('AI returned an empty response.');
 
-      // Send previous context (simplified for this demo by just sending the latest message, 
-      // but ideally we'd pass history. For now, just send the new message)
-      const response = await chat.sendMessage({ message: userMessage });
-      
-      setMessages(prev => [...prev, { role: 'model', text: response.text || 'Sorry, main abhi thoda busy hoon. Try again later!' }]);
+      setMessages(prev => [...prev, { role: 'model', text: data.text }]);
     } catch (error) {
       console.error('Chat error:', error);
       setMessages(prev => [...prev, { role: 'model', text: 'Oops, kuch error aagaya. Please try again!' }]);
