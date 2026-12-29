@@ -20,8 +20,8 @@ export default async (request: Request) => {
     return json({ error: "Invalid JSON request." }, 400);
   }
   const { modelName, contents, config } = body ?? {};
-  if (typeof modelName !== "string" || !/^gemini-[a-zA-Z0-9.-]+$/.test(modelName) ||
-      typeof contents !== "string" || contents.length < 1 || contents.length > 30000 ||
+  if (modelName !== "gemini-3.8-flash" ||
+      typeof contents !== "string" || contents.trim().length < 1 || contents.length > 30000 ||
       (config !== undefined && (typeof config !== "object" || config === null || Array.isArray(config)))) {
     return json({ error: "Invalid AI request." }, 400);
   }
