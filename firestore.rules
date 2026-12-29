@@ -1,8 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Temporary deny-by-default policy. Re-enable access only after Firebase Auth,
+    // admin custom claims, and collection-specific ownership rules are deployed.
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }
