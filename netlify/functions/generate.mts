@@ -36,7 +36,11 @@ export default async (request: Request) => {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({ model: modelName, contents, config });
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents,
+      config: { ...config, maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "LOW" } },
+    });
     const text = response.text ?? "";
     if (!text.trim()) return json({ error: "AI returned an empty response. Please try again." }, 502);
     return json({ text });

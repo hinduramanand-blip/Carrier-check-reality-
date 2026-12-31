@@ -13,7 +13,7 @@ import ReactMarkdown from 'react-markdown';
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const Chatbot = lazy(() => import('./components/Chatbot'));
 
-const generateWithRetry = async (modelName: string, contents: string, config: any, maxRetries = 2) => {
+const generateWithRetry = async (modelName: string, contents: string, config: any, maxRetries = 1) => {
   let attempt = 0;
   while (attempt < maxRetries) {
     try {
@@ -21,7 +21,7 @@ const generateWithRetry = async (modelName: string, contents: string, config: an
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ modelName, contents, config }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(55000),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -36,7 +36,7 @@ const generateWithRetry = async (modelName: string, contents: string, config: an
       console.error(`AI request failed (Attempt ${attempt}/${maxRetries}):`, error);
       if (attempt >= maxRetries) {
         if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-          throw new Error('Reality Check mein zyada time lag raha hai. Please try again in a moment.');
+          throw new Error('AI response mein 55 seconds se zyada lag gaye. Prompt chhota karke dobara try karein.');
         }
         throw new Error(error?.message || 'AI service se connection nahi ho paaya. Please try again.');
       }
